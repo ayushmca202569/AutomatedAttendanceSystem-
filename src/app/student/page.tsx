@@ -40,6 +40,20 @@ type DashboardData = {
     label: string;
     percentage: number;
   }[];
+  monthlyTrend: {
+    label: string;
+    percentage: number;
+  }[];
+  monthlySummary: {
+    present: number;
+    late: number;
+    absent: number;
+    total: number;
+    attended: number;
+    percentage: number;
+    requiredPercentage: number;
+    isBelowRequired: boolean;
+  };
 };
 
 const EMPTY_DATA: DashboardData = {
@@ -54,6 +68,17 @@ const EMPTY_DATA: DashboardData = {
   subjects: [],
   recent: [],
   trend: [],
+  monthlyTrend: [],
+  monthlySummary: {
+    present: 0,
+    late: 0,
+    absent: 0,
+    total: 0,
+    attended: 0,
+    percentage: 0,
+    requiredPercentage: 75,
+    isBelowRequired: false,
+  },
 };
 
 function StatusBadge({ status }: { status: AttendanceStatus }) {
@@ -239,13 +264,54 @@ export default function StudentDashboard() {
           />
         </section>
 
-        {/* Attendance Trend */}
+        {/* Live current-month tracker */}
         <section className="rounded-xl border border-slate-700 bg-slate-900 p-5">
-          <h2 className="mb-5 text-xl font-bold">
-            Attendance trend
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold">Current month tracker</h2>
+              <p className="mt-1 text-sm text-slate-400">
+                Live month-to-date attendance · refreshes every 20 seconds
+              </p>
+            </div>
+            <span className={`rounded-lg px-3 py-2 text-lg font-bold ${data.monthlySummary.isBelowRequired ? "bg-red-500/15 text-red-400" : "bg-green-500/15 text-green-400"}`}>
+              {data.monthlySummary.percentage.toFixed(1)}%
+            </span>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-4">
+            <div className="rounded-lg bg-slate-800/70 p-3">
+              <p className="text-xs text-slate-400">Attended</p>
+              <p className="mt-1 text-xl font-semibold text-green-400">{data.monthlySummary.attended}</p>
+            </div>
+            <div className="rounded-lg bg-slate-800/70 p-3">
+              <p className="text-xs text-slate-400">Absent</p>
+              <p className="mt-1 text-xl font-semibold text-red-400">{data.monthlySummary.absent}</p>
+            </div>
+            <div className="rounded-lg bg-slate-800/70 p-3">
+              <p className="text-xs text-slate-400">Total classes</p>
+              <p className="mt-1 text-xl font-semibold">{data.monthlySummary.total}</p>
+            </div>
+            <div className="rounded-lg bg-slate-800/70 p-3">
+              <p className="text-xs text-slate-400">Required</p>
+              <p className="mt-1 text-xl font-semibold">75%</p>
+            </div>
+          </div>
+          {data.monthlySummary.isBelowRequired && (
+            <p className="mt-3 text-sm text-red-300">
+              Your current-month attendance is below the required 75%.
+            </p>
+          )}
+        </section>
 
-          <AttendanceChart data={data.trend} />
+        {/* Weekly and monthly attendance graphs */}
+        <section className="grid gap-4 lg:grid-cols-2">
+          <div className="rounded-xl border border-slate-700 bg-slate-900 p-5">
+            <h2 className="mb-5 text-xl font-bold">Weekly attendance trend</h2>
+            <AttendanceChart data={data.trend} />
+          </div>
+          <div className="rounded-xl border border-slate-700 bg-slate-900 p-5">
+            <h2 className="mb-5 text-xl font-bold">Monthly attendance trend</h2>
+            <AttendanceChart data={data.monthlyTrend} />
+          </div>
         </section>
 
         {/* Subject-wise Attendance */}
