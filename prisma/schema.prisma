@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+enum Role {
+  ADMIN
+  FACULTY
+  STUDENT
+}
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+}
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  passwordHash  String
+  role          Role     @default(STUDENT)
+  mustChangePassword Boolean @default(false)
+  student       Student?
+  faculty       Faculty?
+  createdAt     DateTime @default(now())
+  auditLogs     AuditLog[] @relation("Actor")
+}
+model Student {
+  id        String @id @default(cuid())
+  rollNo    String @unique
+  semester  Int
+  department String
+  userId    String @unique
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attendance Attendance[]
+}
+model Faculty {
+  id       String @id @default(cuid())
+  employeeCode String @unique
+  department String
+  userId   String @unique
+  user     User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjects Subject[]
+}
+model Subject {
+  id        String @id @default(cuid())
+  code      String @unique
+  name      String
+  semester  Int
+  facultyId String?
+  faculty   Faculty? @relation(fields: [facultyId], references: [id], onDelete: SetNull)
+  timetable Timetable[]
+  attendance Attendance[]
+}
+model Timetable {
+  id        String @id @default(cuid())
+  subjectId String
+  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  dayOfWeek Int
+  startTime String
+  endTime   String
+  room      String?
+  @@index([dayOfWeek])
+}
+model Attendance {
+  id        String @id @default(cuid())
+  studentId String
+  student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  date      DateTime
+  status    AttendanceStatus
+  markedBy  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([studentId, subjectId, date])
+  @@index([date, subjectId])
+}
+model AuditLog {
+  id        String @id @default(cuid())
+  actorId   String
+  actor     User @relation("Actor", fields: [actorId], references: [id])
+  action    String
+  entity    String
+  entityId  String
+  details   Json?
+  createdAt DateTime @default(now())
+}
