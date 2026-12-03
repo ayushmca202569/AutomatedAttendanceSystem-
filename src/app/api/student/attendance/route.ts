@@ -73,6 +73,27 @@ export async function GET() {
         ? Number(((attended / total) * 100).toFixed(2))
         : 0;
 
+    // Current academic month is determined in India time; attendance dates
+    // themselves are stored as UTC-midnight calendar dates.
+    const monthParts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "numeric",
+    }).formatToParts(new Date());
+    const currentYear = Number(monthParts.find((part) => part.type === "year")?.value);
+    const currentMonth = Number(monthParts.find((part) => part.type === "month")?.value);
+    const monthStart = new Date(Date.UTC(currentYear, currentMonth - 1, 1));
+    const nextMonthStart = new Date(Date.UTC(currentYear, currentMonth, 1));
+    const currentMonthRecords = records.filter(
+      (record) => record.date >= monthStart && record.date < nextMonthStart
+    );
+    const currentMonthAttended = currentMonthRecords.filter(
+      (record) => record.status === "PRESENT" || record.status === "LATE"
+    ).length;
+    const currentMonthPercentage = currentMonthRecords.length
+      ? Number(((currentMonthAttended / currentMonthRecords.length) * 100).toFixed(2))
+      : 0;
+
     // Subject-wise attendance
     const subjectMap = new Map<
       string,
@@ -181,6 +202,41 @@ export async function GET() {
             : 0,
       }));
 
+    // Month-by-month trend for the latest six calendar months with records.
+    const monthlyMap = new Map<
+      string,
+      { attended: number; total: number; timestamp: number }
+    >();
+
+    for (const record of records) {
+      const date = new Date(record.date);
+      const key = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+      if (!monthlyMap.has(key)) {
+        monthlyMap.set(key, {
+          attended: 0,
+          total: 0,
+          timestamp: Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1),
+        });
+      }
+      const month = monthlyMap.get(key)!;
+      month.total += 1;
+      if (record.status === "PRESENT" || record.status === "LATE") {
+        month.attended += 1;
+      }
+    }
+
+    const monthlyTrend = Array.from(monthlyMap.entries())
+      .sort((a, b) => a[1].timestamp - b[1].timestamp)
+      .slice(-6)
+      .map(([key, value]) => ({
+        label: new Date(`${key}-01T00:00:00.000Z`).toLocaleDateString("en-IN", {
+          month: "short",
+          year: "2-digit",
+          timeZone: "UTC",
+        }),
+        percentage: Number(((value.attended / value.total) * 100).toFixed(2)),
+      }));
+
     const recent = records.slice(0, 10).map((record) => ({
       id: record.id,
       date: record.date,
@@ -213,6 +269,17 @@ export async function GET() {
         subjects,
         recent,
         trend,
+        monthlySummary: {
+          present: currentMonthRecords.filter((record) => record.status === "PRESENT").length,
+          late: currentMonthRecords.filter((record) => record.status === "LATE").length,
+          absent: currentMonthRecords.filter((record) => record.status === "ABSENT").length,
+          total: currentMonthRecords.length,
+          attended: currentMonthAttended,
+          percentage: currentMonthPercentage,
+          requiredPercentage: REQUIRED_ATTENDANCE,
+          isBelowRequired: currentMonthRecords.length > 0 && currentMonthPercentage < REQUIRED_ATTENDANCE,
+        },
+        monthlyTrend,
       },
       {
         headers: {
