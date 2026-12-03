@@ -1,273 +1,230 @@
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED_STATUSES = ["PRESENT", "ABSENT", "LATE"] as const;
+const REQUIRED_ATTENDANCE = 75;
 
-type AttendanceStatus = (typeof ALLOWED_STATUSES)[number];
-
-function isAttendanceStatus(value: unknown): value is AttendanceStatus {
-  return (
-    typeof value === "string" &&
-    ALLOWED_STATUSES.includes(value as AttendanceStatus)
-  );
-}
-
-async function getAuthorizedUser() {
-  const user = await getSession();
-
-  if (!user) return null;
-
-  if (user.role !== "ADMIN" && user.role !== "FACULTY") {
-    return null;
-  }
-
-  return user;
-}
-
-// GET: Load subjects and students for attendance marking.
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    const user = await getAuthorizedUser();
+    const user = await getSession();
 
     if (!user) {
       return NextResponse.json(
-        { message: "Unauthorized access." },
+        { message: "Your session has expired. Please log in again." },
         { status: 401 }
       );
     }
 
-    const subjectId = request.nextUrl.searchParams.get("subjectId");
-
-    // Admin can see all subjects; faculty only their assigned subjects.
-    const subjects = await prisma.subject.findMany({
-      where:
-        user.role === "FACULTY"
-          ? { facultyId: user.faculty?.id ?? "__no_faculty__" }
-          : {},
-      select: {
-        id: true,
-        code: true,
-        name: true,
-        semester: true,
-      },
-      orderBy: { name: "asc" },
-    });
-
-    if (!subjectId) {
-      return NextResponse.json({ subjects, students: [] });
-    }
-
-    const subject = subjects.find((item) => item.id === subjectId);
-
-    if (!subject) {
+    if (user.role !== "STUDENT") {
       return NextResponse.json(
-        { message: "Subject not found or access denied." },
+        { message: "Student access only." },
         { status: 403 }
       );
     }
 
-    // Load students belonging to the subject's semester.
-    const students = await prisma.student.findMany({
-      where: {
-        semester: subject.semester,
-      },
-      select: {
-        id: true,
-        rollNo: true,
-        user: {
+    if (!user.student) {
+      return NextResponse.json(
+        { message: "Student profile not found for this account." },
+        { status: 404 }
+      );
+    }
+
+    const studentId = user.student.id;
+
+    const records = await prisma.attendance.findMany({
+      where: { studentId },
+      include: {
+        subject: {
           select: {
+            id: true,
             name: true,
+            code: true,
           },
         },
       },
-      orderBy: { rollNo: "asc" },
+      orderBy: [
+        { date: "desc" },
+        { createdAt: "desc" },
+      ],
     });
 
-    return NextResponse.json({
-      subjects,
-      students: students.map((student) => ({
-        id: student.id,
-        rollNo: student.rollNo,
-        name: student.user.name,
-      })),
-    });
-  } catch (error) {
-    console.error("Attendance GET error:", error);
+    const total = records.length;
 
-    return NextResponse.json(
-      { message: "Failed to load attendance data." },
-      { status: 500 }
-    );
-  }
-}
+    const present = records.filter(
+      (record) => record.status === "PRESENT"
+    ).length;
 
-// POST: Save attendance for a subject and date.
-export async function POST(request: NextRequest) {
-  try {
-    const user = await getAuthorizedUser();
+    const absent = records.filter(
+      (record) => record.status === "ABSENT"
+    ).length;
 
-    if (!user) {
-      return NextResponse.json(
-        { message: "Unauthorized access." },
-        { status: 401 }
-      );
-    }
+    const late = records.filter(
+      (record) => record.status === "LATE"
+    ).length;
 
-    const body = await request.json();
+    // Policy used here: PRESENT and LATE count as attended.
+    const attended = present + late;
 
-    const { subjectId, date, records } = body;
+    const percentage =
+      total > 0
+        ? Number(((attended / total) * 100).toFixed(2))
+        : 0;
 
-    if (
-      typeof subjectId !== "string" ||
-      typeof date !== "string" ||
-      !Array.isArray(records) ||
-      records.length === 0
-    ) {
-      return NextResponse.json(
-        { message: "Subject, date and attendance records are required." },
-        { status: 400 }
-      );
-    }
-
-    // Validate date format and reject invalid calendar dates.
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return NextResponse.json(
-        { message: "Invalid attendance date." },
-        { status: 400 }
-      );
-    }
-
-    const attendanceDate = new Date(`${date}T00:00:00.000Z`);
-
-    if (
-      Number.isNaN(attendanceDate.getTime()) ||
-      attendanceDate.toISOString().slice(0, 10) !== date
-    ) {
-      return NextResponse.json(
-        { message: "Invalid attendance date." },
-        { status: 400 }
-      );
-    }
-
-    // Verify subject access.
-    const subject = await prisma.subject.findFirst({
-      where: {
-        id: subjectId,
-        ...(user.role === "FACULTY"
-          ? { facultyId: user.faculty?.id ?? "__no_faculty__" }
-          : {}),
-      },
-      select: {
-        id: true,
-        semester: true,
-      },
-    });
-
-    if (!subject) {
-      return NextResponse.json(
-        { message: "Subject not found or access denied." },
-        { status: 403 }
-      );
-    }
-
-    // Validate all submitted records before writing anything.
-    const seenStudentIds = new Set<string>();
+    // Subject-wise attendance
+    const subjectMap = new Map<
+      string,
+      {
+        subjectId: string;
+        subjectName: string;
+        subjectCode: string;
+        present: number;
+        late: number;
+        absent: number;
+        total: number;
+      }
+    >();
 
     for (const record of records) {
-      if (
-        !record ||
-        typeof record.studentId !== "string" ||
-        !record.studentId ||
-        !isAttendanceStatus(record.status)
-      ) {
-        return NextResponse.json(
-          { message: "Invalid student attendance data." },
-          { status: 400 }
-        );
-      }
+      const subjectId = record.subjectId;
 
-      if (seenStudentIds.has(record.studentId)) {
-        return NextResponse.json(
-          { message: "Duplicate student entries found." },
-          { status: 400 }
-        );
-      }
-
-      seenStudentIds.add(record.studentId);
-    }
-
-    const studentIds = Array.from(seenStudentIds);
-
-    // Ensure every submitted student belongs to this subject's semester.
-    const validStudents = await prisma.student.findMany({
-      where: {
-        id: { in: studentIds },
-        semester: subject.semester,
-      },
-      select: { id: true },
-    });
-
-    if (validStudents.length !== studentIds.length) {
-      return NextResponse.json(
-        { message: "One or more students are invalid for this subject." },
-        { status: 400 }
-      );
-    }
-
-    // Save all records atomically.
-    await prisma.$transaction(async (tx) => {
-      for (const record of records) {
-        await tx.attendance.upsert({
-          where: {
-            studentId_subjectId_date: {
-              studentId: record.studentId,
-              subjectId,
-              date: attendanceDate,
-            },
-          },
-          create: {
-            studentId: record.studentId,
-            subjectId,
-            date: attendanceDate,
-            status: record.status,
-            markedBy: user.id,
-          },
-          update: {
-            status: record.status,
-            markedBy: user.id,
-          },
+      if (!subjectMap.has(subjectId)) {
+        subjectMap.set(subjectId, {
+          subjectId,
+          subjectName: record.subject.name,
+          subjectCode: record.subject.code,
+          present: 0,
+          late: 0,
+          absent: 0,
+          total: 0,
         });
       }
 
-      await tx.auditLog.create({
-        data: {
-          actorId: user.id,
-          action: "ATTENDANCE_MARKED",
-          entity: "Attendance",
-          entityId: subjectId,
-          details: {
-            subjectId,
-            date,
-            recordsCount: records.length,
-          },
-        },
-      });
+      const subject = subjectMap.get(subjectId)!;
+
+      subject.total += 1;
+
+      if (record.status === "PRESENT") subject.present += 1;
+      if (record.status === "LATE") subject.late += 1;
+      if (record.status === "ABSENT") subject.absent += 1;
+    }
+
+    const subjects = Array.from(subjectMap.values()).map((subject) => {
+      const subjectAttended = subject.present + subject.late;
+
+      return {
+        ...subject,
+        percentage:
+          subject.total > 0
+            ? Number(
+                ((subjectAttended / subject.total) * 100).toFixed(2)
+              )
+            : 0,
+      };
     });
 
-    return NextResponse.json({
-      success: true,
-      message: "Attendance saved successfully.",
-      savedCount: records.length,
-    });
-  } catch (error) {
-    console.error("Attendance POST error:", error);
+    // Weekly attendance trend
+    const weeklyMap = new Map<
+      string,
+      { attended: number; total: number; timestamp: number }
+    >();
+
+    for (const record of records) {
+      const date = new Date(record.date);
+
+      const monday = new Date(date);
+      monday.setUTCHours(0, 0, 0, 0);
+      monday.setUTCDate(
+        monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7)
+      );
+
+      const key = monday.toISOString().slice(0, 10);
+
+      if (!weeklyMap.has(key)) {
+        weeklyMap.set(key, {
+          attended: 0,
+          total: 0,
+          timestamp: monday.getTime(),
+        });
+      }
+
+      const week = weeklyMap.get(key)!;
+
+      week.total += 1;
+
+      if (
+        record.status === "PRESENT" ||
+        record.status === "LATE"
+      ) {
+        week.attended += 1;
+      }
+    }
+
+    const trend = Array.from(weeklyMap.entries())
+      .sort((a, b) => a[1].timestamp - b[1].timestamp)
+      .map(([key, value]) => ({
+        label: new Date(`${key}T00:00:00.000Z`).toLocaleDateString(
+          "en-IN",
+          {
+            day: "2-digit",
+            month: "short",
+            timeZone: "UTC",
+          }
+        ),
+        percentage:
+          value.total > 0
+            ? Number(
+                ((value.attended / value.total) * 100).toFixed(2)
+              )
+            : 0,
+      }));
+
+    const recent = records.slice(0, 10).map((record) => ({
+      id: record.id,
+      date: record.date,
+      subjectName: record.subject.name,
+      subjectCode: record.subject.code,
+      status: record.status,
+    }));
 
     return NextResponse.json(
-      { message: "Failed to save attendance." },
+      {
+        success: true,
+        student: {
+          id: user.student.id,
+          name: user.name,
+          rollNumber: user.student.rollNo,
+          semester: user.student.semester,
+          department: user.student.department,
+        },
+        summary: {
+          present,
+          absent,
+          late,
+          total,
+          attended,
+          percentage,
+          requiredPercentage: REQUIRED_ATTENDANCE,
+          isBelowRequired:
+            total > 0 && percentage < REQUIRED_ATTENDANCE,
+        },
+        subjects,
+        recent,
+        trend,
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, max-age=0",
+        },
+      }
+    );
+  } catch (error) {
+    console.error("Student attendance API error:", error);
+
+    return NextResponse.json(
+      { message: "Failed to load student attendance." },
       { status: 500 }
     );
   }
