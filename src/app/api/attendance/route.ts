@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { sendMonthlyAttendanceAlert } from "@/lib/monthly-attendance-alert";
 
 export const dynamic = "force-dynamic";
 
@@ -232,6 +233,17 @@ export async function POST(request: NextRequest) {
           },
         },
       });
+    });
+
+    // Trigger current-month shortage alerts immediately after records are committed.
+    // Email failures are logged and do not roll back attendance marking.
+    const alertResults = await Promise.allSettled(
+      [...studentIds].map((studentId) => sendMonthlyAttendanceAlert(studentId))
+    );
+    alertResults.forEach((result) => {
+      if (result.status === "rejected") {
+        console.error("Monthly attendance alert delivery failed:", result.reason);
+      }
     });
 
     return NextResponse.json({
