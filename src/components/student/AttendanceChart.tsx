@@ -1,3 +1,4 @@
+
 type TrendPoint = {
   label: string;
   percentage: number;
@@ -9,11 +10,11 @@ export default function AttendanceChart({
   data: TrendPoint[];
 }) {
   const width = 720;
-  const height = 280;
-  const left = 48;
-  const right = 22;
-  const top = 22;
-  const bottom = 48;
+  const height = 260;
+  const left = 42;
+  const right = 18;
+  const top = 18;
+  const bottom = 42;
 
   const chartWidth = width - left - right;
   const chartHeight = height - top - bottom;
@@ -23,53 +24,39 @@ export default function AttendanceChart({
       data.length === 1
         ? left + chartWidth / 2
         : left + (index / (data.length - 1)) * chartWidth;
-    const safePercentage = Math.max(0, Math.min(item.percentage, 100));
-    const y = top + ((100 - safePercentage) / 100) * chartHeight;
+
+    const y = top + ((100 - item.percentage) / 100) * chartHeight;
+
     return { ...item, x, y };
   });
 
   const line = points
     .map((point, index) =>
-      (index === 0 ? "M" : "L") + " " + point.x + " " + point.y
+      `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`
     )
     .join(" ");
-
-  const area = points.length
-    ? line + " L " + points[points.length - 1].x + " " + (top + chartHeight) +
-      " L " + points[0].x + " " + (top + chartHeight) + " Z"
-    : "";
 
   const thresholdY = top + ((100 - 75) / 100) * chartHeight;
 
   if (!data.length) {
     return (
-      <div className="flex min-h-[230px] flex-col items-center justify-center rounded-xl bg-slate-50 px-5 text-center">
-        <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-indigo-50 text-indigo-500">↗</span>
-        <p className="text-sm font-semibold text-slate-600">Your trend is on its way</p>
-        <p className="mt-1 max-w-xs text-xs leading-5 text-slate-400">
-          Attendance trend will appear here after attendance is recorded.
-        </p>
-      </div>
+      <p className="py-10 text-center text-slate-400">
+        Attendance trend will appear after attendance is recorded.
+      </p>
     );
   }
 
   return (
     <div className="w-full overflow-x-auto">
       <svg
-        viewBox={"0 0 " + width + " " + height}
-        className="h-auto min-w-[500px] w-full"
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-auto min-w-[520px] w-full"
         role="img"
         aria-label="Attendance percentage trend graph"
       >
-        <defs>
-          <linearGradient id="attendanceTrendFill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#6366f1" stopOpacity=".18" />
-            <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-
         {[0, 25, 50, 75, 100].map((value) => {
           const y = top + ((100 - value) / 100) * chartHeight;
+
           return (
             <g key={value}>
               <line
@@ -77,11 +64,11 @@ export default function AttendanceChart({
                 x2={width - right}
                 y1={y}
                 y2={y}
-                stroke="#e8edf5"
-                strokeDasharray="4 5"
+                stroke="#334155"
+                strokeDasharray="4 4"
               />
               <text
-                x={left - 10}
+                x={left - 8}
                 y={y + 4}
                 textAnchor="end"
                 fill="#94a3b8"
@@ -98,26 +85,24 @@ export default function AttendanceChart({
           x2={width - right}
           y1={thresholdY}
           y2={thresholdY}
-          stroke="#f97316"
-          strokeDasharray="6 5"
-          strokeWidth="1.5"
+          stroke="#ef4444"
+          strokeDasharray="6 4"
         />
+
         <text
           x={width - right}
-          y={thresholdY - 8}
+          y={thresholdY - 7}
           textAnchor="end"
-          fill="#ea580c"
+          fill="#f87171"
           fontSize="11"
-          fontWeight="600"
         >
           Required 75%
         </text>
 
-        <path d={area} fill="url(#attendanceTrendFill)" />
         <path
           d={line}
           fill="none"
-          stroke="#6366f1"
+          stroke="#38bdf8"
           strokeWidth="3"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -125,18 +110,15 @@ export default function AttendanceChart({
 
         {points.map((point) => (
           <g key={point.label}>
-            <circle cx={point.x} cy={point.y} r="8" fill="#6366f1" opacity=".12" />
             <circle
               cx={point.x}
               cy={point.y}
-              r="4.5"
-              fill="#ffffff"
-              stroke="#6366f1"
-              strokeWidth="3"
+              r="5"
+              fill="#38bdf8"
             />
             <text
               x={point.x}
-              y={height - 17}
+              y={height - 15}
               textAnchor="middle"
               fill="#94a3b8"
               fontSize="11"
