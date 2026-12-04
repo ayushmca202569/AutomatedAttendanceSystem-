@@ -2,15 +2,23 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import AttendanceChart from "@/components/student/AttendanceChart";
+import styles from "./StudentDashboard.module.css";
 
-type AttendanceStatus = "PRESENT" | "ABSENT" | "LATE" | "EXCUSED";
+type TrendPoint = {
+  label: string;
+  percentage: number;
+};
 
 type SubjectAttendance = {
   subjectId: string;
   subjectName: string;
+  subjectCode?: string;
   present: number;
+  late?: number;
+  absent?: number;
   total: number;
   percentage: number;
 };
@@ -19,7 +27,7 @@ type AttendanceRecord = {
   id: string;
   date: string;
   subjectName: string;
-  status: AttendanceStatus;
+  status: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED";
 };
 
 type DashboardData = {
@@ -34,16 +42,6 @@ type DashboardData = {
     total: number;
     percentage: number;
   };
-  subjects: SubjectAttendance[];
-  recent: AttendanceRecord[];
-  trend: {
-    label: string;
-    percentage: number;
-  }[];
-  monthlyTrend: {
-    label: string;
-    percentage: number;
-  }[];
   monthlySummary: {
     present: number;
     late: number;
@@ -54,6 +52,10 @@ type DashboardData = {
     requiredPercentage: number;
     isBelowRequired: boolean;
   };
+  subjects: SubjectAttendance[];
+  recent: AttendanceRecord[];
+  trend: TrendPoint[];
+  monthlyTrend: TrendPoint[];
 };
 
 const EMPTY_DATA: DashboardData = {
@@ -65,10 +67,6 @@ const EMPTY_DATA: DashboardData = {
     total: 0,
     percentage: 0,
   },
-  subjects: [],
-  recent: [],
-  trend: [],
-  monthlyTrend: [],
   monthlySummary: {
     present: 0,
     late: 0,
@@ -79,20 +77,33 @@ const EMPTY_DATA: DashboardData = {
     requiredPercentage: 75,
     isBelowRequired: false,
   },
+  subjects: [],
+  recent: [],
+  trend: [],
+  monthlyTrend: [],
 };
 
-function StatusBadge({ status }: { status: AttendanceStatus }) {
-  const styles: Record<AttendanceStatus, string> = {
-    PRESENT: "bg-green-500/15 text-green-400",
-    ABSENT: "bg-red-500/15 text-red-400",
-    LATE: "bg-yellow-500/15 text-yellow-400",
-    EXCUSED: "bg-blue-500/15 text-blue-400",
-  };
+const navigation = [
+  { label: "Dashboard", href: "/student", icon: "⌂" },
+  { label: "Attendance", href: "/attendance", icon: "▣" },
+  { label: "Subjects", href: "/subjects", icon: "▤" },
+  { label: "Analytics", href: "/analytics", icon: "▥" },
+  { label: "Notifications", href: "/notifications", icon: "♧" },
+  { label: "Profile", href: "/profile", icon: "♙" },
+];
+
+function StatusBadge({ status }: { status: AttendanceRecord["status"] }) {
+  const statusClass =
+    status === "PRESENT"
+      ? styles.present
+      : status === "ABSENT"
+        ? styles.absent
+        : status === "LATE"
+          ? styles.late
+          : styles.excused;
 
   return (
-    <span
-      className={`rounded-full px-3 py-1 text-xs font-semibold ${styles[status]}`}
-    >
+    <span className={`${styles.statusBadge} ${statusClass}`}>
       {status}
     </span>
   );
@@ -101,47 +112,150 @@ function StatusBadge({ status }: { status: AttendanceStatus }) {
 function StatCard({
   label,
   value,
-  color,
+  subtitle,
+  icon,
+  variant,
+  percentage,
 }: {
   label: string;
   value: string | number;
-  color: string;
+  subtitle: string;
+  icon: string;
+  variant: "attendance" | "present" | "absent" | "total";
+  percentage?: number;
 }) {
   return (
-    <div className="rounded-xl border border-slate-700 bg-slate-900 p-5">
-      <p className="text-sm text-slate-400">{label}</p>
-      <p className={`mt-2 text-3xl font-bold ${color}`}>{value}</p>
+    <article className={`${styles.statCard} ${styles[variant]}`}>
+      <div className={styles.statIcon}>{icon}</div>
+
+      <div className={styles.statContent}>
+        <p className={styles.statLabel}>{label}</p>
+        <h2 className={styles.statValue}>{value}</h2>
+        <p className={styles.statSubtitle}>{subtitle}</p>
+      </div>
+
+      {percentage !== undefined && (
+        <div
+          className={styles.donut}
+          style={{ "--progress": `${percentage}%` } as React.CSSProperties}
+        >
+          <span>{percentage.toFixed(1)}%</span>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function SectionTitle({
+  icon,
+  title,
+  subtitle,
+}: {
+  icon: string;
+  title: string;
+  subtitle?: string;
+}) {
+  return (
+    <div className={styles.sectionTitle}>
+      <span className={styles.sectionIcon}>{icon}</span>
+      <div>
+        <h2>{title}</h2>
+        {subtitle && <p>{subtitle}</p>}
+      </div>
     </div>
   );
 }
 
+function formatDate(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return date.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 export default function StudentDashboard() {
+  const router = useRouter();
+
   const [data, setData] = useState<DashboardData>(EMPTY_DATA);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [search, setSearch] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  // Logout student and clear authentication cookie
+  const handleLogout = async () => {
+    try {
+      setLoggingOut(true);
+      setError("");
+
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        throw new Error("Unable to log out. Please try again.");
+      }
+
+      router.replace("/login");
+      router.refresh();
+    } catch (error) {
+      console.error("Logout error:", error);
+
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to log out."
+      );
+
+      setLoggingOut(false);
+    }
+  };
 
   const loadAttendance = useCallback(async () => {
     try {
       const response = await fetch("/api/student/attendance", {
-        method: "GET",
         cache: "no-store",
       });
 
-      if (!response.ok) {
-        throw new Error(
-          response.status === 401
-            ? "Please log in again to view your attendance."
-            : "Unable to load attendance records."
-        );
+      const text = await response.text();
+      let result: DashboardData & { message?: string };
+
+      try {
+        result = JSON.parse(text);
+      } catch {
+        throw new Error("Invalid response received from attendance server.");
       }
 
-      const result: DashboardData = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to load attendance.");
+      }
 
-      setData(result);
+      setData({
+        ...EMPTY_DATA,
+        ...result,
+        student: { ...EMPTY_DATA.student, ...result.student },
+        summary: { ...EMPTY_DATA.summary, ...result.summary },
+        monthlySummary: {
+          ...EMPTY_DATA.monthlySummary,
+          ...result.monthlySummary,
+        },
+        subjects: result.subjects ?? [],
+        recent: result.recent ?? [],
+        trend: result.trend ?? [],
+        monthlyTrend: result.monthlyTrend ?? [],
+      });
+
       setError("");
+      setLastUpdated(new Date());
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Something went wrong."
+        err instanceof Error ? err.message : "Unable to load dashboard."
       );
     } finally {
       setLoading(false);
@@ -151,269 +265,424 @@ export default function StudentDashboard() {
   useEffect(() => {
     loadAttendance();
 
-    // Refresh attendance every 20 seconds.
     const interval = window.setInterval(loadAttendance, 20_000);
 
     return () => window.clearInterval(interval);
   }, [loadAttendance]);
 
+  const overallPercentage = data.summary.percentage;
+  const monthly = data.monthlySummary;
+  const monthlyPercentage = monthly.percentage;
+  const belowRequired = overallPercentage < 75 && data.summary.total > 0;
+
+  const filteredSubjects = data.subjects.filter((subject) =>
+    subject.subjectName.toLowerCase().includes(search.toLowerCase())
+  );
+
   if (loading) {
     return (
-      <main className="min-h-screen bg-[#0b0d14] p-8 text-white">
-        Loading your attendance...
+      <main className={styles.loadingScreen}>
+        <div className={styles.loader} />
+        <p>Loading your AttendWise dashboard...</p>
       </main>
     );
   }
 
-  const percentage = data.summary.percentage;
-  const isLowAttendance =
-    data.summary.total > 0 && percentage < 75;
-
   return (
-    <main className="min-h-screen bg-[#0b0d14] px-4 py-8 text-white sm:px-8">
-      <div className="mx-auto max-w-7xl space-y-6">
+    <main className={styles.dashboard}>
+      {/* Sidebar */}
+      <aside className={styles.sidebar}>
+        <Link href="/student" className={styles.brand}>
+          <div className={styles.brandLogo}>◆</div>
+          <div>
+            <h1>AttendWise</h1>
+            <p>Student Portal</p>
+          </div>
+        </Link>
 
-        {/* Back to Login Button */}
-        <div>
-          <Link
-            href="/login"
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-white transition duration-200 hover:border-slate-500 hover:bg-slate-800"
-          >
-            <span className="text-lg">←</span>
-            Back to Login
-          </Link>
+        <nav className={styles.sideNavigation}>
+          <p className={styles.navCaption}>MENU</p>
+
+          {navigation.map((item) => (
+            <Link
+              key={item.label}
+              href={item.href}
+              className={`${styles.navItem} ${
+                item.label === "Dashboard" ? styles.activeNav : ""
+              }`}
+            >
+              <span className={styles.navIcon}>{item.icon}</span>
+              <span>{item.label}</span>
+
+              {item.label === "Notifications" && (
+                <span className={styles.notificationCount}>!</span>
+              )}
+            </Link>
+          ))}
+        </nav>
+
+        <div className={styles.sidebarTip}>
+          <div className={styles.tipIcon}>◎</div>
+          <h3>Stay on track!</h3>
+          <p>
+            Maintaining at least 75% attendance helps keep your academic
+            records healthy.
+          </p>
+          <div className={styles.tipWave} />
         </div>
+      </aside>
 
-        {/* Student Header */}
-        <header>
-          <h1 className="text-3xl font-bold">
-            Welcome, {data.student.name || "Student"}
-          </h1>
+      {/* Main content */}
+      <div className={styles.mainContent}>
+        {/* Topbar */}
+        <header className={styles.topbar}>
+          <div className={styles.topbarLeft}>
+            <button
+              type="button"
+              className={styles.menuButton}
+              aria-label="Menu"
+            >
+              ☰
+            </button>
 
-          <p className="mt-2 text-slate-400">
-            Roll no. {data.student.rollNumber || "—"}
-          </p>
+            <div className={styles.searchBox}>
+              <span>⌕</span>
+              <input
+                type="search"
+                placeholder="Search subjects..."
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
+          </div>
 
-          <p className="mt-1 text-xs text-slate-500">
-            Attendance refreshes automatically every 20 seconds.
-          </p>
-        </header>
+          {/* Profile and Logout */}
+          <div className={styles.profileArea}>
+            <button
+              type="button"
+              className={styles.notificationButton}
+              aria-label="Notifications"
+            >
+              ♧
+              <span />
+            </button>
 
-        {/* Error Message */}
-        {error && (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">
-            {error}
+            <div className={styles.avatar}>
+              {data.student.name?.charAt(0).toUpperCase() || "S"}
+            </div>
+
+            <div className={styles.profileText}>
+              <strong>{data.student.name || "Student"}</strong>
+              <span>Student</span>
+            </div>
 
             <button
-              onClick={loadAttendance}
-              className="ml-3 underline"
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className={styles.topLogoutButton}
             >
-              Retry
+              <span>{loggingOut ? "Logging out..." : "Logout"}</span>
+              <span aria-hidden="true">↗</span>
             </button>
           </div>
-        )}
+        </header>
 
-        {/* Low Attendance Warning */}
-        {isLowAttendance && (
-          <section
-            role="alert"
-            className="rounded-xl border border-red-500/40 bg-red-500/10 p-5"
-          >
-            <h2 className="font-bold text-red-400">
-              Low attendance warning
-            </h2>
+        <div className={styles.pageContent}>
+          {error && (
+            <div className={styles.errorBanner}>
+              <span>{error}</span>
+              <button onClick={loadAttendance}>Retry</button>
+            </div>
+          )}
 
-            <p className="mt-2 text-sm text-red-200">
-              Your attendance is {percentage.toFixed(1)}%, below the
-              required 75%. Please attend upcoming lectures regularly.
-            </p>
+          {/* Welcome banner */}
+          <section className={styles.welcomeBanner}>
+            <div className={styles.welcomeEmoji}>👋</div>
+
+            <div className={styles.welcomeText}>
+              <p>STUDENT DASHBOARD</p>
+              <h2>Welcome, {data.student.name || "Student"}!</h2>
+              <span>
+                Here's your attendance overview for the current month.
+              </span>
+            </div>
+
+            <div className={styles.rollNumber}>
+              Roll No: {data.student.rollNumber || "—"}
+            </div>
           </section>
-        )}
 
-        {/* No Attendance */}
-        {data.summary.total === 0 && (
-          <div className="rounded-xl border border-slate-700 bg-slate-900 p-5 text-slate-300">
-            No attendance records are available yet.
-          </div>
-        )}
-
-        {/* Attendance Summary */}
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            label="Overall attendance"
-            value={`${percentage.toFixed(1)}%`}
-            color={isLowAttendance ? "text-red-400" : "text-green-400"}
-          />
-
-          <StatCard
-            label="Classes attended"
-            value={data.summary.present}
-            color="text-green-400"
-          />
-
-          <StatCard
-            label="Classes absent"
-            value={data.summary.absent}
-            color="text-red-400"
-          />
-
-          <StatCard
-            label="Total classes"
-            value={data.summary.total}
-            color="text-white"
-          />
-        </section>
-
-        {/* Live current-month tracker */}
-        <section className="rounded-xl border border-slate-700 bg-slate-900 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-bold">Current month tracker</h2>
-              <p className="mt-1 text-sm text-slate-400">
-                Live month-to-date attendance · refreshes every 20 seconds
-              </p>
-            </div>
-            <span className={`rounded-lg px-3 py-2 text-lg font-bold ${data.monthlySummary.isBelowRequired ? "bg-red-500/15 text-red-400" : "bg-green-500/15 text-green-400"}`}>
-              {data.monthlySummary.percentage.toFixed(1)}%
-            </span>
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-4">
-            <div className="rounded-lg bg-slate-800/70 p-3">
-              <p className="text-xs text-slate-400">Attended</p>
-              <p className="mt-1 text-xl font-semibold text-green-400">{data.monthlySummary.attended}</p>
-            </div>
-            <div className="rounded-lg bg-slate-800/70 p-3">
-              <p className="text-xs text-slate-400">Absent</p>
-              <p className="mt-1 text-xl font-semibold text-red-400">{data.monthlySummary.absent}</p>
-            </div>
-            <div className="rounded-lg bg-slate-800/70 p-3">
-              <p className="text-xs text-slate-400">Total classes</p>
-              <p className="mt-1 text-xl font-semibold">{data.monthlySummary.total}</p>
-            </div>
-            <div className="rounded-lg bg-slate-800/70 p-3">
-              <p className="text-xs text-slate-400">Required</p>
-              <p className="mt-1 text-xl font-semibold">75%</p>
-            </div>
-          </div>
-          {data.monthlySummary.isBelowRequired && (
-            <p className="mt-3 text-sm text-red-300">
-              Your current-month attendance is below the required 75%.
-            </p>
+          {/* Attendance warning */}
+          {belowRequired && (
+            <section className={styles.warningBanner}>
+              <span className={styles.warningIcon}>!</span>
+              <div>
+                <strong>Low attendance warning</strong>
+                <p>
+                  Your overall attendance is {overallPercentage.toFixed(1)}%,
+                  below the required 75%. Please attend upcoming classes
+                  regularly.
+                </p>
+              </div>
+            </section>
           )}
-        </section>
 
-        {/* Weekly and monthly attendance graphs */}
-        <section className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-xl border border-slate-700 bg-slate-900 p-5">
-            <h2 className="mb-5 text-xl font-bold">Weekly attendance trend</h2>
-            <AttendanceChart data={data.trend} />
-          </div>
-          <div className="rounded-xl border border-slate-700 bg-slate-900 p-5">
-            <h2 className="mb-5 text-xl font-bold">Monthly attendance trend</h2>
-            <AttendanceChart data={data.monthlyTrend} />
-          </div>
-        </section>
+          {/* KPI cards */}
+          <section className={styles.statsGrid}>
+            <StatCard
+              label="Overall Attendance"
+              value={`${overallPercentage.toFixed(1)}%`}
+              subtitle={belowRequired ? "Below required target" : "On track"}
+              icon="◉"
+              variant="attendance"
+              percentage={overallPercentage}
+            />
 
-        {/* Subject-wise Attendance */}
-        <section className="rounded-xl border border-slate-700 bg-slate-900 p-5">
-          <h2 className="mb-5 text-xl font-bold">
-            Subject-wise attendance
-          </h2>
+            <StatCard
+              label="Classes Attended"
+              value={data.summary.present}
+              subtitle={`Out of ${data.summary.total} total classes`}
+              icon="✓"
+              variant="present"
+            />
 
-          {data.subjects.length === 0 ? (
-            <p className="text-slate-400">
-              No subject records found.
-            </p>
-          ) : (
-            <div className="space-y-5">
-              {data.subjects.map((subject) => {
-                const low = subject.percentage < 75;
+            <StatCard
+              label="Classes Absent"
+              value={data.summary.absent}
+              subtitle="Keep attending!"
+              icon="×"
+              variant="absent"
+            />
 
-                return (
-                  <div key={subject.subjectId}>
-                    <div className="mb-2 flex flex-wrap justify-between gap-2">
-                      <span className="font-medium">
-                        {subject.subjectName}
-                      </span>
+            <StatCard
+              label="Total Classes"
+              value={data.summary.total}
+              subtitle="Recorded attendance"
+              icon="▥"
+              variant="total"
+            />
+          </section>
 
-                      <span
-                        className={
-                          low ? "text-red-400" : "text-green-400"
-                        }
-                      >
-                        {subject.percentage.toFixed(1)}%
-                        {" "}({subject.present}/{subject.total})
-                      </span>
-                    </div>
+          {/* Charts */}
+          <section className={styles.chartGrid}>
+            <article className={styles.panel}>
+              <div className={styles.panelHeader}>
+                <SectionTitle
+                  icon="↗"
+                  title="Weekly Attendance Trend"
+                  subtitle="Your attendance over recent weeks"
+                />
+                <span className={styles.panelPill}>Weekly</span>
+              </div>
 
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-700">
+              <AttendanceChart data={data.trend} />
+            </article>
+
+            <article className={styles.panel}>
+              <div className={styles.panelHeader}>
+                <SectionTitle
+                  icon="▦"
+                  title="Monthly Attendance Trend"
+                  subtitle="Your monthly attendance performance"
+                />
+                <span className={styles.panelPill}>Monthly</span>
+              </div>
+
+              <AttendanceChart data={data.monthlyTrend} />
+            </article>
+          </section>
+
+          {/* Monthly tracker */}
+          <section className={styles.monthlyPanel}>
+            <div className={styles.panelHeader}>
+              <SectionTitle
+                icon="◷"
+                title="Current Month Tracker"
+                subtitle="Your attendance progress this month"
+              />
+
+              <span
+                className={`${styles.monthlyPercentage} ${
+                  monthly.isBelowRequired ? styles.textWarning : styles.textGood
+                }`}
+              >
+                {monthlyPercentage.toFixed(1)}%
+              </span>
+            </div>
+
+            <div className={styles.progressHeader}>
+              <span>Monthly attendance</span>
+              <strong>Required {monthly.requiredPercentage}%</strong>
+            </div>
+
+            <div className={styles.progressTrack}>
+              <div
+                className={`${styles.progressFill} ${
+                  monthly.isBelowRequired ? styles.warningFill : ""
+                }`}
+                style={{
+                  width: `${Math.min(Math.max(monthlyPercentage, 0), 100)}%`,
+                }}
+              />
+
+              <span
+                className={styles.progressMarker}
+                style={{ left: `${monthly.requiredPercentage}%` }}
+              />
+            </div>
+
+            <div className={styles.monthlyStats}>
+              <div>
+                <span>Classes attended</span>
+                <strong>{monthly.attended}</strong>
+              </div>
+
+              <div>
+                <span>Classes absent</span>
+                <strong>{monthly.absent}</strong>
+              </div>
+
+              <div>
+                <span>Total classes</span>
+                <strong>{monthly.total}</strong>
+              </div>
+
+              <div>
+                <span>Required attendance</span>
+                <strong>{monthly.requiredPercentage}%</strong>
+              </div>
+            </div>
+          </section>
+
+          {/* Bottom content */}
+          <section className={styles.bottomGrid}>
+            {/* Subject-wise */}
+            <article className={styles.panel}>
+              <div className={styles.panelHeader}>
+                <SectionTitle
+                  icon="▤"
+                  title="Subject-wise Attendance"
+                  subtitle="Your performance in each subject"
+                />
+              </div>
+
+              {filteredSubjects.length === 0 ? (
+                <div className={styles.emptyState}>
+                  No subject attendance records found.
+                </div>
+              ) : (
+                <div className={styles.subjectGrid}>
+                  {filteredSubjects.map((subject) => {
+                    const low = subject.percentage < 75;
+
+                    return (
                       <div
-                        className={`h-full rounded-full ${
-                          low ? "bg-red-500" : "bg-green-500"
-                        }`}
-                        style={{
-                          width: `${Math.min(subject.percentage, 100)}%`,
-                        }}
-                      />
-                    </div>
+                        key={subject.subjectId}
+                        className={styles.subjectCard}
+                      >
+                        <div className={styles.subjectName}>
+                          {subject.subjectName}
+                        </div>
 
-                    {low && (
-                      <p className="mt-1 text-xs text-red-400">
-                        Below 75% attendance requirement
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                        <p>
+                          {subject.present} attended out of {subject.total}{" "}
+                          records
+                        </p>
 
-        {/* Recent Attendance */}
-        <section className="rounded-xl border border-slate-700 bg-slate-900 p-5">
-          <h2 className="mb-5 text-xl font-bold">
-            Recent attendance
-          </h2>
+                        <strong
+                          className={
+                            low ? styles.textWarning : styles.textGood
+                          }
+                        >
+                          {subject.percentage.toFixed(1)}%
+                        </strong>
 
-          {data.recent.length === 0 ? (
-            <p className="text-slate-400">
-              No recent attendance records.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[500px] text-left text-sm">
-                <thead className="border-b border-slate-700 text-slate-400">
-                  <tr>
-                    <th className="px-3 py-3">Date</th>
-                    <th className="px-3 py-3">Subject</th>
-                    <th className="px-3 py-3">Status</th>
-                  </tr>
-                </thead>
+                        <div className={styles.subjectProgress}>
+                          <div
+                            className={low ? styles.warningFill : ""}
+                            style={{
+                              width: `${Math.min(
+                                Math.max(subject.percentage, 0),
+                                100
+                              )}%`,
+                            }}
+                          />
+                        </div>
 
-                <tbody>
-                  {data.recent.map((record) => (
-                    <tr
-                      key={record.id}
-                      className="border-b border-slate-800"
-                    >
-                      <td className="px-3 py-3">
-                        {new Date(record.date).toLocaleDateString()}
-                      </td>
+                        <span
+                          className={
+                            low ? styles.subjectWarning : styles.subjectGood
+                          }
+                        >
+                          {low
+                            ? "⚠ Below 75% requirement"
+                            : "✓ On Track"}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </article>
 
-                      <td className="px-3 py-3">
-                        {record.subjectName}
-                      </td>
+            {/* Recent attendance */}
+            <article className={styles.panel}>
+              <div className={styles.panelHeader}>
+                <SectionTitle
+                  icon="◷"
+                  title="Recent Attendance"
+                  subtitle="Your latest attendance records"
+                />
 
-                      <td className="px-3 py-3">
-                        <StatusBadge status={record.status} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+                <span className={styles.panelPill}>
+                  {data.recent.length} records
+                </span>
+              </div>
+
+              {data.recent.length === 0 ? (
+                <div className={styles.emptyState}>
+                  No recent attendance records.
+                </div>
+              ) : (
+                <div className={styles.tableWrapper}>
+                  <table className={styles.attendanceTable}>
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Subject</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {data.recent.slice(0, 8).map((record) => (
+                        <tr key={record.id}>
+                          <td>{formatDate(record.date)}</td>
+                          <td>{record.subjectName}</td>
+                          <td>
+                            <StatusBadge status={record.status} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </article>
+          </section>
+
+          <footer className={styles.footer}>
+            <span>AttendWise · Student Portal</span>
+            <span>
+              {lastUpdated
+                ? `Last updated ${lastUpdated.toLocaleTimeString("en-IN")}`
+                : "Waiting for data"}
+              {" · "}
+              Refreshes every 20 seconds
+            </span>
+          </footer>
+        </div>
       </div>
     </main>
   );
