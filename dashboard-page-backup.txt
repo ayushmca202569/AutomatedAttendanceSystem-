@@ -1,0 +1,10 @@
+import Link from "next/link";
+import { requireRole } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+export default async function Dashboard(){
+ const user=await requireRole(git pull origin main["ADMIN","FACULTY"]);
+ const [students,subjects,attendance,logs]=await Promise.all([
+  prisma.student.count(),prisma.subject.count(),prisma.attendance.count(),prisma.auditLog.findMany({take:5,orderBy:{createdAt:"desc"},include:{actor:true}})
+ ]);
+ return <><nav className="nav"><b>AttendWise / Admin</b><span>{user.name} · <form action="/api/auth/logout" method="post" style={{display:"inline"}}><button className="button">Logout</button></form></span></nav><main className="shell"><h1>Dashboard</h1><div className="grid">{[["Students",students],["Subjects",subjects],["Attendance records",attendance]].map(([k,v])=><div className="card" key={k}><p className="muted">{k}</p><h2>{v}</h2></div>)}</div><div className="grid"><Link className="card" href="/students"><h2>Student accounts</h2><p className="muted">Create student users and temporary passwords.</p></Link><Link className="card" href="/faculty"><h2>Faculty management</h2><p className="muted">Create faculty accounts and manage staff records.</p></Link><Link className="card" href="/subjects"><h2>Subjects & faculty</h2><p className="muted">Manage course catalogue.</p></Link><Link className="card" href="/timetable"><h2>Timetable</h2><p className="muted">Edit weekly lecture schedule.</p></Link><Link className="card" href="/attendance"><h2>Mark attendance</h2><p className="muted">Record and correct daily attendance.</p></Link><Link className="card" href="/reports"><h2>Reports & risk</h2><p className="muted">Attendance percentages and shortage alerts.</p></Link><Link className="card" href="/audit"><h2>Audit logs</h2><p className="muted">Review sensitive changes.</p></Link></div><section className="card"><h2>Recent activity</h2>{logs.map(l=><p key={l.id} className="muted">{l.actor.name}: {l.action} · {l.entity} · {l.createdAt.toLocaleString()}</p>)}</section></main></>;
+}

@@ -1,0 +1,12 @@
+ package-lock.json                                  |  71 [32m++++++[m
+ package.json                                       |   5 [32m+[m[31m-[m
+ .../migration.sql                                  |  22 [32m++[m
+ prisma/schema.prisma                               | 126 [32m++++++[m[31m----[m
+ .../api/admin/attendance-shortage-email/route.ts   | 241 [32m+++++++++++++++++++[m
+ src/app/api/student/notifications/route.ts         | 116 [32m+++++++++[m
+ src/app/notifications/Notifications.module.css     | 262 [32m+++++++++++++++++++++[m
+ src/app/notifications/page.tsx                     | 206 [32m++++++++++++++++[m
+ src/app/reports/page.tsx                           | 111 [32m++++++++[m[31m-[m
+ .../reports/SendAttendanceEmailButton.tsx          |  88 [32m+++++++[m
+ src/lib/services/attendance-calculator.ts          | 172 [32m++++++++++++++[m
+ 11 files changed, 1369 insertions(+), 51 deletions(-)
