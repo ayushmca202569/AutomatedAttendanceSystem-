@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 
 import AttendanceChart from "@/components/student/AttendanceChart";
 import styles from "../student/StudentDashboard.module.css";
-
 type TrendPoint = {
   label: string;
   percentage: number;

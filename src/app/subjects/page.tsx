@@ -1,2 +1,4 @@
+export const dynamic = "force-dynamic";
+
 import {requireRole} from "@/lib/auth";import {prisma} from "@/lib/prisma";import SubjectCreator from "./subject-creator";
 export default async function Subjects(){await requireRole(["ADMIN"]);const [subjects,faculty]=await Promise.all([prisma.subject.findMany({include:{faculty:{include:{user:true}}}}),prisma.faculty.findMany({include:{user:true}})]);return <main className="shell"><a href="/dashboard">← Dashboard</a><h1>Subjects & faculty</h1><SubjectCreator faculty={faculty.map(f=>({id:f.id,name:f.user.name}))}/><div className="card"><table><thead><tr><th>Code</th><th>Subject</th><th>Semester</th><th>Faculty</th></tr></thead><tbody>{subjects.map(s=><tr key={s.id}><td>{s.code}</td><td>{s.name}</td><td>{s.semester}</td><td>{s.faculty?.user.name||"Unassigned"}</td></tr>)}</tbody></table></div></main>}

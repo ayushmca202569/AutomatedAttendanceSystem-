@@ -1,8 +1,9 @@
+
 import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import styles from "./AdminDashboard.module.css";
-
+export const dynamic = "force-dynamic";
 const managementItems = [
   {
     title: "Student accounts",

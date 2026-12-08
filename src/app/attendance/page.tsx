@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import styles from "./Attendance.module.css";
-
+export const dynamic = "force-dynamic";
 type AttendanceStatus = "PRESENT" | "ABSENT" | "LATE";
 
 type Subject = {

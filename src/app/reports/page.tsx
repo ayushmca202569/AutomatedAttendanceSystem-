@@ -2,7 +2,7 @@
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import SendAttendanceEmailButton from "@/components/reports/SendAttendanceEmailButton";
-
+export const dynamic = "force-dynamic";
 export default async function Reports() {
   const user = await requireRole(["ADMIN", "FACULTY"]);
 
