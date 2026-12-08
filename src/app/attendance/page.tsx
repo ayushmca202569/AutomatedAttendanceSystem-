@@ -1,7 +1,9 @@
 
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import styles from "./Attendance.module.css";
 
 type AttendanceStatus = "PRESENT" | "ABSENT" | "LATE";
 
@@ -23,6 +25,17 @@ type AttendanceApiResponse = {
   students?: Student[];
   message?: string;
 };
+
+const navigationItems = [
+  { label: "Dashboard", href: "/dashboard", icon: "⌂" },
+  { label: "Students", href: "/students", icon: "♟" },
+  { label: "Faculty", href: "/faculty", icon: "♟" },
+  { label: "Subjects", href: "/subjects", icon: "▤" },
+  { label: "Timetable", href: "/timetable", icon: "▦" },
+  { label: "Attendance", href: "/attendance", icon: "✓" },
+  { label: "Reports", href: "/reports", icon: "▥" },
+  { label: "Audit logs", href: "/audit", icon: "◷" },
+];
 
 export default function AttendancePage() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -105,7 +118,6 @@ export default function AttendancePage() {
 
         setStudents(loadedStudents);
 
-        // Start with no status selected.
         const initialAttendance: Record<string, AttendanceStatus | ""> = {};
 
         loadedStudents.forEach((student) => {
@@ -231,232 +243,411 @@ export default function AttendancePage() {
     (status) => status === "LATE"
   ).length;
 
-  const unmarkedCount = students.length - presentCount - absentCount - lateCount;
+  const unmarkedCount =
+    students.length - presentCount - absentCount - lateCount;
+
+  const selectedSubject = subjects.find(
+    (subject) => subject.id === subjectId
+  );
 
   return (
-    <main className="min-h-screen bg-[#0b0d14] px-4 py-8 text-white sm:px-8">
-      <div className="mx-auto max-w-6xl space-y-6">
+    <main className={styles.dashboard}>
+      {/* Sidebar */}
+      <aside className={styles.sidebar}>
+        <Link href="/dashboard" className={styles.brand}>
+          <div className={styles.brandLogo}>◆</div>
 
-        <header>
-          <h1 className="text-3xl font-bold">
-            Mark Attendance
-          </h1>
-
-          <p className="mt-2 text-slate-400">
-            Select a subject and mark attendance for its students.
-          </p>
-        </header>
-
-        {/* Subject and Date */}
-        <section className="grid gap-5 rounded-xl border border-slate-700 bg-slate-900 p-5 sm:grid-cols-2">
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-300">
-              Select Subject
-            </label>
+            <h1>AttendWise</h1>
+            <p>Admin Portal</p>
+          </div>
+        </Link>
 
-            <select
-              value={subjectId}
-              onChange={(e) => {
-                setSubjectId(e.target.value);
-                setMessage("");
-                setError("");
-              }}
-              disabled={loadingSubjects}
-              className="w-full rounded-lg border border-slate-700 bg-slate-800 px-4 py-3 text-white outline-none focus:border-blue-500"
+        <div className={styles.navigation}>
+          <p className={styles.navCaption}>WORKSPACE</p>
+
+          {navigationItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`${styles.navItem} ${
+                item.href === "/attendance" ? styles.activeNav : ""
+              }`}
             >
-              <option value="">
-                {loadingSubjects ? "Loading subjects..." : "Choose subject"}
-              </option>
+              <span className={styles.navIcon}>{item.icon}</span>
+              <span>{item.label}</span>
+            </Link>
+          ))}
+        </div>
 
-              {subjects.map((subject) => (
-                <option key={subject.id} value={subject.id}>
-                  {subject.code} - {subject.name} (Semester {subject.semester})
-                </option>
-              ))}
-            </select>
+        <div className={styles.sidebarTip}>
+          <div className={styles.tipIcon}>✦</div>
+          <h3>Track every lecture!</h3>
+          <p>
+            Keep attendance records accurate and help students stay on track
+            with their academic progress.
+          </p>
+          <div className={styles.tipDecoration} />
+        </div>
 
-            {!loadingSubjects && subjects.length === 0 && (
-              <p className="mt-2 text-sm text-yellow-400">
-                No subjects are assigned or available.
-              </p>
-            )}
+        <div className={styles.sidebarFooter}>
+          <span>AttendWise</span>
+          <span>Attendance Management</span>
+        </div>
+      </aside>
+
+      {/* Main area */}
+      <section className={styles.mainContent}>
+        {/* Topbar */}
+        <header className={styles.topbar}>
+          <div className={styles.topbarLeft}>
+            <div className={styles.topbarMenu}>☰</div>
+
+            <div className={styles.searchBox}>
+              <span>⌕</span>
+              <input
+                type="search"
+                placeholder="AttendWise administration"
+                aria-label="Search"
+                disabled
+              />
+            </div>
           </div>
 
-          <div>
-            <label className="mb-2 block text-sm font-medium text-slate-300">
-              Attendance Date
-            </label>
+          <div className={styles.profileArea}>
+            <div className={styles.profileAvatar}>A</div>
 
-            <input
-              type="date"
-              value={date}
-              max={new Date().toLocaleDateString("en-CA")}
-              onChange={(e) => {
-                setDate(e.target.value);
-                setMessage("");
-                setError("");
-              }}
-              className="w-full rounded-lg border border-slate-700 bg-slate-800 px-4 py-3 text-white outline-none focus:border-blue-500"
-            />
-          </div>
-        </section>
-
-        {/* Messages */}
-        {error && (
-          <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
-            {error}
-          </div>
-        )}
-
-        {message && (
-          <div className="rounded-lg border border-green-500/30 bg-green-500/10 p-4 text-sm text-green-300">
-            {message}
-          </div>
-        )}
-
-        {/* Student Roster */}
-        {subjectId && (
-          <section className="space-y-5 rounded-xl border border-slate-700 bg-slate-900 p-5">
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-bold">
-                  Student List
-                </h2>
-
-                <p className="mt-1 text-sm text-slate-400">
-                  {students.length} student(s) found
-                </p>
-              </div>
-
-              {students.length > 0 && !loadingStudents && (
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => markAll("PRESENT")}
-                    className="rounded-lg bg-green-600/20 px-3 py-2 text-xs font-medium text-green-400 hover:bg-green-600/30"
-                  >
-                    Mark All Present
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => markAll("ABSENT")}
-                    className="rounded-lg bg-red-600/20 px-3 py-2 text-xs font-medium text-red-400 hover:bg-red-600/30"
-                  >
-                    Mark All Absent
-                  </button>
-                </div>
-              )}
+            <div className={styles.profileText}>
+              <strong>Attendance Workspace</strong>
+              <span>Admin Portal</span>
             </div>
 
-            {loadingStudents ? (
-              <p className="py-8 text-center text-slate-400">
-                Loading students...
+            <form action="/api/auth/logout" method="post">
+              <button type="submit" className={styles.logoutButton}>
+                <span>Logout</span>
+                <span aria-hidden="true">↗</span>
+              </button>
+            </form>
+          </div>
+        </header>
+
+        {/* Page content */}
+        <div className={styles.pageContent}>
+          <div className={styles.pageHeading}>
+            <div>
+              <span className={styles.eyebrow}>ATTENDWISE MANAGEMENT</span>
+              <h2>Mark Attendance</h2>
+              <p>
+                Record and manage daily student attendance for each subject.
               </p>
-            ) : students.length === 0 ? (
-              <p className="py-8 text-center text-slate-400">
-                No students found for this subject's semester.
+            </div>
+
+            <Link href="/dashboard" className={styles.backButton}>
+              <span>←</span>
+              Back to Dashboard
+            </Link>
+          </div>
+
+          {/* Intro banner */}
+          <section className={styles.welcomeBanner}>
+            <div className={styles.welcomeContent}>
+              <span className={styles.welcomeEyebrow}>
+                ATTENDANCE MANAGEMENT
+              </span>
+              <h2>Record today's attendance</h2>
+              <p>
+                Select a subject, choose the attendance date and update each
+                student's attendance status.
               </p>
-            ) : (
-              <>
-                {/* Summary */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="rounded-lg bg-slate-800 p-3">
-                    <p className="text-xs text-slate-400">Total</p>
-                    <p className="mt-1 text-xl font-bold">{students.length}</p>
-                  </div>
+            </div>
 
-                  <div className="rounded-lg bg-green-500/10 p-3">
-                    <p className="text-xs text-green-400">Present</p>
-                    <p className="mt-1 text-xl font-bold text-green-400">
-                      {presentCount}
-                    </p>
-                  </div>
-
-                  <div className="rounded-lg bg-red-500/10 p-3">
-                    <p className="text-xs text-red-400">Absent</p>
-                    <p className="mt-1 text-xl font-bold text-red-400">
-                      {absentCount}
-                    </p>
-                  </div>
-
-                  <div className="rounded-lg bg-yellow-500/10 p-3">
-                    <p className="text-xs text-yellow-400">Unmarked</p>
-                    <p className="mt-1 text-xl font-bold text-yellow-400">
-                      {unmarkedCount}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Attendance Table */}
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[650px] text-left text-sm">
-                    <thead className="border-b border-slate-700 text-slate-400">
-                      <tr>
-                        <th className="px-4 py-3">Roll No.</th>
-                        <th className="px-4 py-3">Student Name</th>
-                        <th className="px-4 py-3">Attendance Status</th>
-                      </tr>
-                    </thead>
-
-                    <tbody>
-                      {students.map((student) => (
-                        <tr
-                          key={student.id}
-                          className="border-b border-slate-800 hover:bg-slate-800/50"
-                        >
-                          <td className="px-4 py-4 font-medium">
-                            {student.rollNo}
-                          </td>
-
-                          <td className="px-4 py-4">
-                            {student.name}
-                          </td>
-
-                          <td className="px-4 py-4">
-                            <select
-                              value={attendance[student.id] ?? ""}
-                              onChange={(e) =>
-                                updateAttendance(
-                                  student.id,
-                                  e.target.value as AttendanceStatus | ""
-                                )
-                              }
-                              className="w-full max-w-[180px] rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-white outline-none focus:border-blue-500"
-                            >
-                              <option value="">Select status</option>
-                              <option value="PRESENT">Present</option>
-                              <option value="ABSENT">Absent</option>
-                              <option value="LATE">Late</option>
-                            </select>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Submit */}
-                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-700 pt-5">
-                  <p className="text-sm text-slate-400">
-                    {students.length - unmarkedCount} of {students.length} marked
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={submitAttendance}
-                    disabled={saving || loadingStudents || unmarkedCount > 0}
-                    className="rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {saving ? "Saving Attendance..." : "Submit Attendance"}
-                  </button>
-                </div>
-              </>
-            )}
+            <div className={styles.welcomeDecoration}>
+              <span>✓</span>
+              <span>▤</span>
+              <span>◷</span>
+            </div>
           </section>
-        )}
-      </div>
+
+          {/* Subject and date selection */}
+          <section className={styles.selectionPanel}>
+            <div className={styles.sectionHeading}>
+              <div>
+                <span className={styles.eyebrow}>SESSION DETAILS</span>
+                <h2>Attendance information</h2>
+                <p>Select the subject and date for this attendance session.</p>
+              </div>
+            </div>
+
+            <div className={styles.selectionGrid}>
+              <div className={styles.formGroup}>
+                <label htmlFor="subject">Select Subject</label>
+
+                <select
+                  id="subject"
+                  value={subjectId}
+                  onChange={(e) => {
+                    setSubjectId(e.target.value);
+                    setMessage("");
+                    setError("");
+                  }}
+                  disabled={loadingSubjects}
+                  className={styles.formControl}
+                >
+                  <option value="">
+                    {loadingSubjects ? "Loading subjects..." : "Choose subject"}
+                  </option>
+
+                  {subjects.map((subject) => (
+                    <option key={subject.id} value={subject.id}>
+                      {subject.code} - {subject.name} (Semester{" "}
+                      {subject.semester})
+                    </option>
+                  ))}
+                </select>
+
+                {!loadingSubjects && subjects.length === 0 && (
+                  <p className={styles.warningText}>
+                    No subjects are assigned or available.
+                  </p>
+                )}
+              </div>
+
+              <div className={styles.formGroup}>
+                <label htmlFor="attendanceDate">Attendance Date</label>
+
+                <input
+                  id="attendanceDate"
+                  type="date"
+                  value={date}
+                  max={new Date().toLocaleDateString("en-CA")}
+                  onChange={(e) => {
+                    setDate(e.target.value);
+                    setMessage("");
+                    setError("");
+                  }}
+                  className={styles.formControl}
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Messages */}
+          {error && (
+            <div className={styles.errorMessage}>
+              <span>!</span>
+              {error}
+            </div>
+          )}
+
+          {message && (
+            <div className={styles.successMessage}>
+              <span>✓</span>
+              {message}
+            </div>
+          )}
+
+          {/* Student roster */}
+          {subjectId && (
+            <section className={styles.rosterPanel}>
+              <div className={styles.sectionHeading}>
+                <div>
+                  <span className={styles.eyebrow}>STUDENT RECORDS</span>
+                  <h2>Student Attendance</h2>
+                  <p>
+                    {selectedSubject
+                      ? `${selectedSubject.code} · ${selectedSubject.name}`
+                      : "Selected subject"}{" "}
+                    · {students.length} student(s) found
+                  </p>
+                </div>
+
+                {students.length > 0 && !loadingStudents && (
+                  <div className={styles.bulkActions}>
+                    <button
+                      type="button"
+                      onClick={() => markAll("PRESENT")}
+                      className={styles.markPresentButton}
+                    >
+                      Mark All Present
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => markAll("ABSENT")}
+                      className={styles.markAbsentButton}
+                    >
+                      Mark All Absent
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {loadingStudents ? (
+                <div className={styles.emptyState}>
+                  <div className={styles.loader} />
+                  <p>Loading students...</p>
+                </div>
+              ) : students.length === 0 ? (
+                <div className={styles.emptyState}>
+                  <span className={styles.emptyIcon}>▤</span>
+                  <h3>No students found</h3>
+                  <p>
+                    No students were found for this subject's semester.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* Summary */}
+                  <div className={styles.statsGrid}>
+                    <article className={`${styles.statCard} ${styles.total}`}>
+                      <span className={styles.statLabel}>Total Students</span>
+                      <strong>{students.length}</strong>
+                      <span className={styles.statDescription}>
+                        Enrolled students
+                      </span>
+                    </article>
+
+                    <article
+                      className={`${styles.statCard} ${styles.present}`}
+                    >
+                      <span className={styles.statLabel}>Present</span>
+                      <strong>{presentCount}</strong>
+                      <span className={styles.statDescription}>
+                        Marked present
+                      </span>
+                    </article>
+
+                    <article
+                      className={`${styles.statCard} ${styles.absent}`}
+                    >
+                      <span className={styles.statLabel}>Absent</span>
+                      <strong>{absentCount}</strong>
+                      <span className={styles.statDescription}>
+                        Marked absent
+                      </span>
+                    </article>
+
+                    <article className={`${styles.statCard} ${styles.late}`}>
+                      <span className={styles.statLabel}>Late</span>
+                      <strong>{lateCount}</strong>
+                      <span className={styles.statDescription}>
+                        Marked late
+                      </span>
+                    </article>
+
+                    <article
+                      className={`${styles.statCard} ${styles.unmarked}`}
+                    >
+                      <span className={styles.statLabel}>Unmarked</span>
+                      <strong>{unmarkedCount}</strong>
+                      <span className={styles.statDescription}>
+                        Awaiting status
+                      </span>
+                    </article>
+                  </div>
+
+                  {/* Attendance table */}
+                  <div className={styles.tableWrapper}>
+                    <table className={styles.attendanceTable}>
+                      <thead>
+                        <tr>
+                          <th>Roll No.</th>
+                          <th>Student Name</th>
+                          <th>Attendance Status</th>
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {students.map((student) => (
+                          <tr key={student.id}>
+                            <td className={styles.rollNumber}>
+                              {student.rollNo}
+                            </td>
+
+                            <td>{student.name}</td>
+
+                            <td>
+                              <select
+                                value={attendance[student.id] ?? ""}
+                                onChange={(e) =>
+                                  updateAttendance(
+                                    student.id,
+                                    e.target.value as AttendanceStatus | ""
+                                  )
+                                }
+                                className={`${styles.statusSelect} ${
+                                  attendance[student.id]
+                                    ? styles[
+                                        attendance[
+                                          student.id
+                                        ]!.toLowerCase() as
+                                          | "present"
+                                          | "absent"
+                                          | "late"
+                                      ]
+                                    : ""
+                                }`}
+                              >
+                                <option value="">Select status</option>
+                                <option value="PRESENT">Present</option>
+                                <option value="ABSENT">Absent</option>
+                                <option value="LATE">Late</option>
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Submit */}
+                  <div className={styles.submitSection}>
+                    <div>
+                      <strong>
+                        {students.length - unmarkedCount} of {students.length}{" "}
+                        marked
+                      </strong>
+                      <p>
+                        {unmarkedCount > 0
+                          ? `${unmarkedCount} student(s) still need an attendance status.`
+                          : "All students have been marked."}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={submitAttendance}
+                      disabled={
+                        saving || loadingStudents || unmarkedCount > 0
+                      }
+                      className={styles.submitButton}
+                    >
+                      {saving ? "Saving Attendance..." : "Submit Attendance"}
+                      <span>→</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+
+          {!subjectId && !loadingSubjects && (
+            <section className={styles.emptySelection}>
+              <span>▤</span>
+              <h3>Select a subject to get started</h3>
+              <p>
+                Choose a subject above to load its students and mark their
+                attendance.
+              </p>
+            </section>
+          )}
+
+          <footer className={styles.footer}>
+            <span>AttendWise · Admin Portal</span>
+            <span>Attendance Management & Analytics</span>
+          </footer>
+        </div>
+      </section>
     </main>
   );
 }

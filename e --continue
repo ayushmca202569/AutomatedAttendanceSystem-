@@ -1,0 +1,521 @@
+[1mdiff --cc src/app/dashboard/page.tsx[m
+[1mindex 402d92e,6cc6d49..0000000[m
+[1m--- a/src/app/dashboard/page.tsx[m
+[1m+++ b/src/app/dashboard/page.tsx[m
+[36m@@@ -1,58 -2,74 +2,128 @@@[m
+  import Link from "next/link";[m
+  import { requireRole } from "@/lib/auth";[m
+  import { prisma } from "@/lib/prisma";[m
+[32m++<<<<<<< HEAD[m
+[32m +import "./dashboard.css";[m
+[32m +[m
+[32m +function Icon({ name }: { name: "dashboard" | "users" | "attendance" | "subjects" | "reports" | "settings" | "faculty" | "calendar" | "audit" | "logout" | "arrow" | "bell" | "trend" }) {[m
+[32m +  const common = {[m
+[32m +    fill: "none",[m
+[32m +    stroke: "currentColor",[m
+[32m +    strokeWidth: 1.8,[m
+[32m +    strokeLinecap: "round" as const,[m
+[32m +    strokeLinejoin: "round" as const,[m
+[32m +  };[m
+[32m +[m
+[32m +  const paths: Record<string, React.ReactNode> = {[m
+[32m +    dashboard: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,[m
+[32m +    users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>,[m
+[32m +    attendance: <><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M16 2v4M8 2v4M3 10h18M8 15l2.5 2.5L16 12" /></>,[m
+[32m +    subjects: <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" /><path d="M4 5.5v16M8 7h8M8 11h8" /></>,[m
+[32m +    reports: <><path d="M4 19V5M4 19h17" /><path d="m7 15 4-4 3 2 6-7" /></>,[m
+[32m +    settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z" /></>,[m
+[32m +    faculty: <><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 9h.01M15 9h.01" /></>,[m
+[32m +    calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18M8 14h2M14 14h2M8 17h2" /></>,[m
+[32m +    audit: <><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5" /></>,[m
+[32m +    logout: <><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></>,[m
+[32m +    arrow: <><path d="M5 12h14M13 6l6 6-6 6" /></>,[m
+[32m +    bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></>,[m
+[32m +    trend: <><path d="M3 17 9 11l4 4 8-9" /><path d="M15 6h6v6" /></>,[m
+[32m +  };[m
+[32m +[m
+[32m +  return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}>{paths[name]}</svg>;[m
+[32m +}[m
+[32m +[m
+[32m +const navigation = [[m
+[32m +  { label: "Dashboard", href: "/dashboard", icon: "dashboard" as const, active: true },[m
+[32m +  { label: "Student accounts", href: "/students", icon: "users" as const },[m
+[32m +  { label: "Faculty", href: "/faculty", icon: "faculty" as const },[m
+[32m +  { label: "Attendance", href: "/attendance", icon: "attendance" as const },[m
+[32m +  { label: "Subjects", href: "/subjects", icon: "subjects" as const },[m
+[32m +  { label: "Timetable", href: "/timetable", icon: "calendar" as const },[m
+[32m +  { label: "Reports & risk", href: "/reports", icon: "reports" as const },[m
+[32m +  { label: "Audit logs", href: "/audit", icon: "audit" as const },[m
+[32m +];[m
+[32m +[m
+[32m +const management = [[m
+[32m +  { title: "Student accounts", description: "Create student users and temporary passwords.", href: "/students", icon: "users" as const, tone: "cyan" },[m
+[32m +  { title: "Faculty management", description: "Create faculty accounts and manage staff records.", href: "/faculty", icon: "faculty" as const, tone: "violet" },[m
+[32m +  { title: "Subjects & faculty", description: "Manage your course catalogue and assignments.", href: "/subjects", icon: "subjects" as const, tone: "green" },[m
+[32m +  { title: "Timetable", description: "Edit the weekly lecture schedule.", href: "/timetable", icon: "calendar" as const, tone: "orange" },[m
+[32m +  { title: "Mark attendance", description: "Record and correct daily attendance.", href: "/attendance", icon: "attendance" as const, tone: "pink" },[m
+[32m +  { title: "Reports & risk", description: "Review attendance percentages and shortage alerts.", href: "/reports", icon: "reports" as const, tone: "blue" },[m
+[32m++=======[m
+[32m+ import styles from "./AdminDashboard.module.css";[m
+[32m+ [m
+[32m+ const managementItems = [[m
+[32m+   {[m
+[32m+     title: "Student accounts",[m
+[32m+     description: "Create student users and manage temporary passwords.",[m
+[32m+     href: "/students",[m
+[32m+     icon: "♙",[m
+[32m+     label: "STUDENTS",[m
+[32m+   },[m
+[32m+   {[m
+[32m+     title: "Faculty management",[m
+[32m+     description: "Create faculty accounts and manage staff records.",[m
+[32m+     href: "/faculty",[m
+[32m+     icon: "♟",[m
+[32m+     label: "FACULTY",[m
+[32m+   },[m
+[32m+   {[m
+[32m+     title: "Subjects & faculty",[m
+[32m+     description: "Manage your course catalogue and faculty assignments.",[m
+[32m+     href: "/subjects",[m
+[32m+     icon: "▤",[m
+[32m+     label: "ACADEMICS",[m
+[32m+   },[m
+[32m+   {[m
+[32m+     title: "Timetable",[m
+[32m+     description: "Create and edit the weekly lecture schedule.",[m
+[32m+     href: "/timetable",[m
+[32m+     icon: "▦",[m
+[32m+     label: "SCHEDULING",[m
+[32m+   },[m
+[32m+   {[m
+[32m+     title: "Mark attendance",[m
+[32m+     description: "Record, review and correct daily attendance.",[m
+[32m+     href: "/attendance",[m
+[32m+     icon: "✓",[m
+[32m+     label: "ATTENDANCE",[m
+[32m+   },[m
+[32m+   {[m
+[32m+     title: "Reports & risk",[m
+[32m+     description: "Review attendance percentages and shortage alerts.",[m
+[32m+     href: "/reports",[m
+[32m+     icon: "▥",[m
+[32m+     label: "ANALYTICS",[m
+[32m+   },[m
+[32m+   {[m
+[32m+     title: "Audit logs",[m
+[32m+     description: "Review important account and attendance changes.",[m
+[32m+     href: "/audit",[m
+[32m+     icon: "◷",[m
+[32m+     label: "ACTIVITY",[m
+[32m+   },[m
+[32m+ ];[m
+[32m+ [m
+[32m+ const navigationItems = [[m
+[32m+   { label: "Dashboard", href: "/dashboard", icon: "⌂" },[m
+[32m+   { label: "Students", href: "/students", icon: "♙" },[m
+[32m+   { label: "Faculty", href: "/faculty", icon: "♟" },[m
+[32m+   { label: "Subjects", href: "/subjects", icon: "▤" },[m
+[32m+   { label: "Timetable", href: "/timetable", icon: "▦" },[m
+[32m+   { label: "Attendance", href: "/attendance", icon: "✓" },[m
+[32m+   { label: "Reports", href: "/reports", icon: "▥" },[m
+[32m+   { label: "Audit logs", href: "/audit", icon: "◷" },[m
+[32m++>>>>>>> 89e63dc (Improve student and admin dashboard UI)[m
+  ];[m
+  [m
+  export default async function Dashboard() {[m
+    const user = await requireRole(["ADMIN", "FACULTY"]);[m
+[32m++<<<<<<< HEAD[m
+[32m++=======[m
+[32m+ [m
+[32m++>>>>>>> 89e63dc (Improve student and admin dashboard UI)[m
+    const [students, subjects, attendance, logs] = await Promise.all([[m
+      prisma.student.count(),[m
+      prisma.subject.count(),[m
+[36m@@@ -64,132 -81,262 +135,387 @@@[m
+      }),[m
+    ]);[m
+  [m
+[32m++<<<<<<< HEAD[m
+[32m +  const stats = [[m
+[32m +    { label: "Students", value: students, note: "Registered student accounts", icon: "users" as const, tone: "purple" },[m
+[32m +    { label: "Subjects", value: subjects, note: "Available course catalogue", icon: "subjects" as const, tone: "blue" },[m
+[32m +    { label: "Attendance records", value: attendance, note: "Recorded attendance entries", icon: "attendance" as const, tone: "green" },[m
+[32m +  ];[m
+[32m +[m
+[32m +  return ([m
+[32m +    <div className="aw-admin">[m
+[32m +      <aside className="aw-sidebar">[m
+[32m +        <Link href="/dashboard" className="aw-brand">[m
+[32m +          <span className="aw-brand-mark"><span>✦</span></span>[m
+[32m +          <span className="aw-brand-name">AttendWise<small>Admin Portal</small></span>[m
+[32m +        </Link>[m
+[32m +[m
+[32m +        <div className="aw-nav-label">WORKSPACE</div>[m
+[32m +        <nav className="aw-nav">[m
+[32m +          {navigation.map((item) => ([m
+[32m +            <Link key={item.href} href={item.href} className={"aw-nav-link" + (item.active ? " is-active" : "")}>[m
+[32m +              <Icon name={item.icon} /><span>{item.label}</span>[m
+[32m +              {item.active && <span className="aw-nav-indicator" />}[m
+[32m +            </Link>[m
+[32m +          ))}[m
+[32m +        </nav>[m
+[32m +[m
+[32m +        <div className="aw-sidebar-promo">[m
+[32m +          <div className="aw-promo-icon"><Icon name="trend" /></div>[m
+[32m +          <strong>AttendWise</strong>[m
+[32m +          <p>Smart attendance.<br />Better management.</p>[m
+[32m +          <div className="aw-promo-wave" />[m
+[32m +        </div>[m
+[32m +[m
+[32m +        <form action="/api/auth/logout" method="post" className="aw-logout-form">[m
+[32m +          <button className="aw-logout"><Icon name="logout" /> <span>Logout</span></button>[m
+[32m +        </form>[m
+[32m +      </aside>[m
+[32m +[m
+[32m +      <div className="aw-admin-main">[m
+[32m +        <header className="aw-topbar">[m
+[32m +          <div className="aw-topbar-left">[m
+[32m +            <span className="aw-mobile-brand">AttendWise</span>[m
+[32m +            <span className="aw-topbar-context">Admin workspace</span>[m
+[32m +          </div>[m
+[32m +          <div className="aw-topbar-right">[m
+[32m +            <span className="aw-live"><i /> System overview</span>[m
+[32m +            <span className="aw-topbar-divider" />[m
+[32m +            <span className="aw-avatar">{(user.name || "A").slice(0, 1).toUpperCase()}</span>[m
+[32m +            <span className="aw-user-name">{user.name}<small>System Admin</small></span>[m
+[32m +            <form action="/api/auth/logout" method="post" className="aw-top-logout">[m
+[32m +              <button type="submit">Logout</button>[m
+[32m++=======[m
+[32m+   const isAdmin = user.role === "ADMIN";[m
+[32m+ [m
+[32m+   const stats = [[m
+[32m+     {[m
+[32m+       label: "Registered Students",[m
+[32m+       value: students,[m
+[32m+       description: "Student accounts in AttendWise",[m
+[32m+       icon: "♙",[m
+[32m+       variant: "students",[m
+[32m+     },[m
+[32m+     {[m
+[32m+       label: "Active Subjects",[m
+[32m+       value: subjects,[m
+[32m+       description: "Subjects in the course catalogue",[m
+[32m+       icon: "▤",[m
+[32m+       variant: "subjects",[m
+[32m+     },[m
+[32m+     {[m
+[32m+       label: "Attendance Records",[m
+[32m+       value: attendance,[m
+[32m+       description: "Recorded attendance entries",[m
+[32m+       icon: "✓",[m
+[32m+       variant: "attendance",[m
+[32m+     },[m
+[32m+   ];[m
+[32m+ [m
+[32m+   return ([m
+[32m+     <main className={styles.dashboard}>[m
+[32m+       {/* Sidebar */}[m
+[32m+       <aside className={styles.sidebar}>[m
+[32m+         <Link href="/dashboard" className={styles.brand}>[m
+[32m+           <div className={styles.brandLogo}>◆</div>[m
+[32m+ [m
+[32m+           <div>[m
+[32m+             <h1>AttendWise</h1>[m
+[32m+             <p>{isAdmin ? "Admin Portal" : "Faculty Portal"}</p>[m
+[32m+           </div>[m
+[32m+         </Link>[m
+[32m+ [m
+[32m+         <div className={styles.navigation}>[m
+[32m+           <p className={styles.navCaption}>WORKSPACE</p>[m
+[32m+ [m
+[32m+           {navigationItems.map((item) => ([m
+[32m+             <Link[m
+[32m+               key={item.href}[m
+[32m+               href={item.href}[m
+[32m+               className={`${styles.navItem} ${[m
+[32m+                 item.href === "/dashboard" ? styles.activeNav : ""[m
+[32m+               }`}[m
+[32m+             >[m
+[32m+               <span className={styles.navIcon}>{item.icon}</span>[m
+[32m+               <span>{item.label}</span>[m
+[32m+             </Link>[m
+[32m+           ))}[m
+[32m+         </div>[m
+[32m+ [m
+[32m+         <div className={styles.sidebarTip}>[m
+[32m+           <div className={styles.tipIcon}>✦</div>[m
+[32m+           <h3>Manage smarter!</h3>[m
+[32m+           <p>[m
+[32m+             Keep student records, attendance and academic activities[m
+[32m+             organized in one place.[m
+[32m+           </p>[m
+[32m+           <div className={styles.tipDecoration} />[m
+[32m+         </div>[m
+[32m+ [m
+[32m+         <div className={styles.sidebarFooter}>[m
+[32m+           <span>AttendWise</span>[m
+[32m+           <span>Attendance Management</span>[m
+[32m+         </div>[m
+[32m+       </aside>[m
+[32m+ [m
+[32m+       {/* Main area */}[m
+[32m+       <section className={styles.mainContent}>[m
+[32m+         {/* Topbar */}[m
+[32m+         <header className={styles.topbar}>[m
+[32m+           <div className={styles.topbarLeft}>[m
+[32m+             <div className={styles.topbarMenu}>☰</div>[m
+[32m+ [m
+[32m+             <div className={styles.searchBox}>[m
+[32m+               <span>⌕</span>[m
+[32m+               <input[m
+[32m+                 type="search"[m
+[32m+                 placeholder="AttendWise administration"[m
+[32m+                 aria-label="Search"[m
+[32m+                 disabled[m
+[32m+               />[m
+[32m+             </div>[m
+[32m+           </div>[m
+[32m+ [m
+[32m+           <div className={styles.profileArea}>[m
+[32m+             <div className={styles.profileAvatar}>[m
+[32m+               {user.name?.charAt(0).toUpperCase() || "A"}[m
+[32m+             </div>[m
+[32m+ [m
+[32m+             <div className={styles.profileText}>[m
+[32m+               <strong>{user.name}</strong>[m
+[32m+               <span>{isAdmin ? "System Admin" : "Faculty"}</span>[m
+[32m+             </div>[m
+[32m+ [m
+[32m+             <form action="/api/auth/logout" method="post">[m
+[32m+               <button type="submit" className={styles.logoutButton}>[m
+[32m+                 <span>Logout</span>[m
+[32m+                 <span aria-hidden="true">↗</span>[m
+[32m+               </button>[m
+[32m++>>>>>>> 89e63dc (Improve student and admin dashboard UI)[m
+              </form>[m
+            </div>[m
+          </header>[m
+  [m
+[32m++<<<<<<< HEAD[m
+[32m +        <main className="aw-content">[m
+[32m +          <section className="aw-hero">[m
+[32m +            <div className="aw-hero-copy">[m
+[32m +              <div className="aw-breadcrumb">AttendWise <span>/</span> Admin</div>[m
+[32m +              <p className="aw-eyebrow">YOUR CONTROL CENTRE</p>[m
+[32m +              <h1>Dashboard</h1>[m
+[32m +              <p className="aw-hero-description">A clear view of your attendance system and daily operations.</p>[m
+[32m +            </div>[m
+[32m +            <div className="aw-hero-status"><i /> Overview</div>[m
+[32m +            <div className="aw-hero-orb aw-orb-one" />[m
+[32m +            <div className="aw-hero-orb aw-orb-two" />[m
+[32m +            <div className="aw-hero-grid" />[m
+[32m +          </section>[m
+[32m +[m
+[32m +          <section className="aw-stats-grid" aria-label="System statistics">[m
+[32m +            {stats.map((stat) => ([m
+[32m +              <article className="aw-stat-card" key={stat.label}>[m
+[32m +                <div className={"aw-stat-icon " + stat.tone}><Icon name={stat.icon} /></div>[m
+[32m +                <div className="aw-stat-copy">[m
+[32m +                  <p>{stat.label}</p>[m
+[32m +                  <strong>{stat.value.toLocaleString("en-IN")}</strong>[m
+[32m +                  <small>{stat.note}</small>[m
+[32m +                </div>[m
+[32m +                <div className={"aw-stat-decoration " + stat.tone} />[m
+[32m++=======[m
+[32m+         {/* Page content */}[m
+[32m+         <div className={styles.pageContent}>[m
+[32m+           <div className={styles.pageHeading}>[m
+[32m+             <div>[m
+[32m+               <span className={styles.eyebrow}>ATTENDWISE OVERVIEW</span>[m
+[32m+               <h2>Dashboard</h2>[m
+[32m+               <p>[m
+[32m+                 Welcome back, {user.name}. Here's what's happening in your[m
+[32m+                 institution.[m
+[32m+               </p>[m
+[32m+             </div>[m
+[32m+ [m
+[32m+             <span className={styles.roleBadge}>[m
+[32m+               {isAdmin ? "ADMINISTRATOR" : "FACULTY"}[m
+[32m+             </span>[m
+[32m+           </div>[m
+[32m+ [m
+[32m+           {/* Welcome banner */}[m
+[32m+           <section className={styles.welcomeBanner}>[m
+[32m+             <div className={styles.welcomeContent}>[m
+[32m+               <span className={styles.welcomeEyebrow}>[m
+[32m+                 YOUR WORKSPACE[m
+[32m+               </span>[m
+[32m+               <h2>Welcome back, {user.name}!</h2>[m
+[32m+               <p>[m
+[32m+                 Manage students, faculty, subjects and attendance from one[m
+[32m+                 centralized dashboard.[m
+[32m+               </p>[m
+[32m+             </div>[m
+[32m+ [m
+[32m+             <div className={styles.welcomeDecoration}>[m
+[32m+               <span>◆</span>[m
+[32m+               <span>▤</span>[m
+[32m+               <span>✓</span>[m
+[32m+             </div>[m
+[32m+           </section>[m
+[32m+ [m
+[32m+           {/* Statistics */}[m
+[32m+           <section className={styles.statsGrid}>[m
+[32m+             {stats.map((stat) => ([m
+[32m+               <article[m
+[32m+                 key={stat.label}[m
+[32m+                 className={`${styles.statCard} ${styles[stat.variant]}`}[m
+[32m+               >[m
+[32m+                 <div className={styles.statTop}>[m
+[32m+                   <span className={styles.statIcon}>{stat.icon}</span>[m
+[32m+                   <span className={styles.statIndicator}>LIVE DATA</span>[m
+[32m+                 </div>[m
+[32m+ [m
+[32m+                 <p className={styles.statLabel}>{stat.label}</p>[m
+[32m+                 <h3>{stat.value.toLocaleString("en-IN")}</h3>[m
+[32m+                 <p className={styles.statDescription}>[m
+[32m+                   {stat.description}[m
+[32m+                 </p>[m
+[32m++>>>>>>> 89e63dc (Improve student and admin dashboard UI)[m
+                </article>[m
+              ))}[m
+            </section>[m
+  [m
+[32m++<<<<<<< HEAD[m
+[32m +          <section className="aw-section">[m
+[32m +            <div className="aw-section-heading">[m
+[32m +              <div><p className="aw-section-kicker">QUICK ACCESS</p><h2>Manage your campus</h2><p>Everything you need to keep the system running smoothly.</p></div>[m
+[32m +            </div>[m
+[32m +            <div className="aw-management-grid">[m
+[32m +              {management.map((item) => ([m
+[32m +                <Link href={item.href} className="aw-management-card" key={item.href}>[m
+[32m +                  <span className={"aw-management-icon " + item.tone}><Icon name={item.icon} /></span>[m
+[32m +                  <span className="aw-management-copy"><strong>{item.title}</strong><small>{item.description}</small></span>[m
+[32m +                  <span className="aw-management-arrow"><Icon name="arrow" /></span>[m
+[32m++=======[m
+[32m+           {/* Management modules */}[m
+[32m+           <section className={styles.managementSection}>[m
+[32m+             <div className={styles.sectionHeading}>[m
+[32m+               <div>[m
+[32m+                 <span className={styles.eyebrow}>QUICK ACCESS</span>[m
+[32m+                 <h2>Management modules</h2>[m
+[32m+                 <p>Choose a module to manage your institution.</p>[m
+[32m+               </div>[m
+[32m+ [m
+[32m+               <span className={styles.moduleCount}>[m
+[32m+                 {managementItems.length} MODULES[m
+[32m+               </span>[m
+[32m+             </div>[m
+[32m+ [m
+[32m+             <div className={styles.moduleGrid}>[m
+[32m+               {managementItems.map((item) => ([m
+[32m+                 <Link[m
+[32m+                   key={item.href}[m
+[32m+                   href={item.href}[m
+[32m+                   className={styles.moduleCard}[m
+[32m+                 >[m
+[32m+                   <div className={styles.moduleTop}>[m
+[32m+                     <span className={styles.moduleIcon}>{item.icon}</span>[m
+[32m+                     <span className={styles.moduleArrow}>↗</span>[m
+[32m+                   </div>[m
+[32m+ [m
+[32m+                   <span className={styles.moduleLabel}>{item.label}</span>[m
+[32m+                   <h3>{item.title}</h3>[m
+[32m+                   <p>{item.description}</p>[m
+[32m+ [m
+[32m+                   <span className={styles.moduleAction}>[m
+[32m+                     Open module <span>→</span>[m
+[32m+                   </span>[m
+[32m++>>>>>>> 89e63dc (Improve student and admin dashboard UI)[m
+                  </Link>[m
+                ))}[m
+              </div>[m
+            </section>[m
+  [m
+[32m++<<<<<<< HEAD[m
+[32m +          <section className="aw-activity-card">[m
+[32m +            <div className="aw-activity-heading">[m
+[32m +              <div className="aw-activity-title-icon"><Icon name="audit" /></div>[m
+[32m +              <div><h2>Recent activity</h2><p>Keep track of the latest changes across your workspace.</p></div>[m
+[32m +              <Link href="/audit" className="aw-view-all">View audit logs <Icon name="arrow" /></Link>[m
+[32m +            </div>[m
+[32m +            {logs.length === 0 ? ([m
+[32m +              <div className="aw-empty-activity">No activity has been recorded yet.</div>[m
+[32m +            ) : ([m
+[32m +              <div className="aw-table-wrap">[m
+[32m +                <table className="aw-activity-table">[m
+[32m +                  <thead><tr><th>Date & time</th><th>Action</th><th>Performed by</th><th>Details</th></tr></thead>[m
+[32m +                  <tbody>[m
+[32m +                    {logs.map((log) => ([m
+[32m +                      <tr key={log.id}>[m
+[32m +                        <td className="aw-date-cell">{log.createdAt.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>[m
+[32m +                        <td><span className="aw-action-pill">{log.action}</span></td>[m
+[32m +                        <td>{log.actor.name}</td>[m
+[32m +                        <td>{log.entity}</td>[m
+[32m +                      </tr>[m
+[32m +                    ))}[m
+[32m +                  </tbody>[m
+[32m +                </table>[m
+[32m++=======[m
+[32m+           {/* Recent activity */}[m
+[32m+           <section className={styles.activityPanel}>[m
+[32m+             <div className={styles.sectionHeading}>[m
+[32m+               <div>[m
+[32m+                 <span className={styles.eyebrow}>SYSTEM HISTORY</span>[m
+[32m+                 <h2>Recent activity</h2>[m
+[32m+                 <p>Latest actions recorded in the audit log.</p>[m
+[32m+               </div>[m
+[32m+ [m
+[32m+               <Link href="/audit" className={styles.viewAll}>[m
+[32m+                 View all <span>→</span>[m
+[32m+               </Link>[m
+[32m+             </div>[m
+[32m+ [m
+[32m+             {logs.length === 0 ? ([m
+[32m+               <div className={styles.emptyState}>[m
+[32m+                 <span>◷</span>[m
+[32m+                 <p>No recent activity has been recorded.</p>[m
+[32m+               </div>[m
+[32m+             ) : ([m
+[32m+               <div className={styles.activityList}>[m
+[32m+                 {logs.map((log) => ([m
+[32m+                   <div key={log.id} className={styles.activityItem}>[m
+[32m+                     <div className={styles.activityIcon}>↗</div>[m
+[32m+ [m
+[32m+                     <div className={styles.activityDetails}>[m
+[32m+                       <strong>{log.actor.name}</strong>[m
+[32m+                       <p>[m
+[32m+                         {log.action} · {log.entity}[m
+[32m+                       </p>[m
+[32m+                     </div>[m
+[32m+ [m
+[32m+                     <time className={styles.activityTime}>[m
+[32m+                       {log.createdAt.toLocaleString("en-IN", {[m
+[32m+                         dateStyle: "medium",[m
+[32m+                         timeStyle: "short",[m
+[32m+                         timeZone: "Asia/Kolkata",[m
+[32m+                       })}[m
+[32m+                     </time>[m
+[32m+                   </div>[m
+[32m+                 ))}[m
+[32m++>>>>>>> 89e63dc (Improve student and admin dashboard UI)[m
+                </div>[m
+              )}[m
+            </section>[m
+  [m
+[32m++<<<<<<< HEAD[m
+[32m +          <footer className="aw-footer"><span>© {new Date().getFullYear()} AttendWise</span><span>Smart attendance. Better management.</span></footer>[m
+[32m +        </main>[m
+[32m +      </div>[m
+[32m +    </div>[m
+[32m++=======[m
+[32m+           <footer className={styles.footer}>[m
+[32m+             <span>AttendWise · {isAdmin ? "Admin Portal" : "Faculty Portal"}</span>[m
+[32m+             <span>Attendance Management & Analytics</span>[m
+[32m+           </footer>[m
+[32m+         </div>[m
+[32m+       </section>[m
+[32m+     </main>[m
+[32m++>>>>>>> 89e63dc (Improve student and admin dashboard UI)[m
+    );[m
+  }[m
